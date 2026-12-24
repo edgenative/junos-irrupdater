@@ -90,7 +90,10 @@ def normalize_policy_content(policy_content, ignore_first_last_lines=False):
     lines = policy_content.strip().split('\n')
     if ignore_first_last_lines and len(lines) > 4:
         lines = lines[2:-2]
-    return '\n'.join(line.strip() for line in lines)
+    # Drop blank lines too: generated policy files separate terms with them, but
+    # "show configuration" output has none, so every such policy looked changed
+    # and was deleted and re-committed on every run.
+    return '\n'.join(s for s in (line.strip() for line in lines) if s)
 
 def apply_policy(router, policy_name, policy_content, delete_first=False):
     # Apply a policy on the router using configure exclusive.
