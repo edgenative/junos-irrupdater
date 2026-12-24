@@ -18,7 +18,17 @@ import tempfile
 # Set the path configuration variable here
 path = "/usr/share/junos-irrupdater"
 
-def generate_filter(asn, afi):
+# Matching modes:
+#   strict (default)  each registered prefix matches itself and anything more
+#                     specific up to /24 (IPv4) or /48 (IPv6): "exact" or "upto".
+#   orlonger          each registered prefix matches itself and ANY more specific
+#                     ("orlonger"). Meant for downstream customers, who may send
+#                     more specifics of their own space, e.g. for traffic
+#                     engineering or blackholing. Selected per session with
+#                     "customer" in config/sessions.conf, or --orlonger here.
+# In both modes, IRR objects longer than /24 or /48 are not used as a base.
+
+def generate_filter(asn, afi, orlonger=False):
     # afi: 4 for IPv4, 6 for IPv6
     max_prefix = 24 if afi == 4 else 48
     db_file = f"{path}/db/{asn}.{afi}.agg"
@@ -39,9 +49,13 @@ def generate_filter(asn, afi):
                 continue
             prefix_set.add(prefix)
             masklength = int(prefix.split("/")[1])
-            if masklength == max_prefix:
+            if masklength > max_prefix:
+                continue
+            if orlonger:
+                entries.append(f"\t\t\troute-filter {prefix} orlonger;\n")
+            elif masklength == max_prefix:
                 entries.append(f"\t\t\troute-filter {prefix} exact;\n")
-            elif masklength < max_prefix:
+            else:
                 entries.append(f"\t\t\troute-filter {prefix} upto /{max_prefix};\n")
 
     if not entries:
@@ -86,12 +100,15 @@ def generate_filter(asn, afi):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("Usage: python3 junos-filtergen.py <ASN>")
+    args = sys.argv[1:]
+    orlonger = "--orlonger" in args
+    args = [a for a in args if a != "--orlonger"]
+    if len(args) != 1:
+        print("Usage: python3 junos-filtergen.py [--orlonger] <ASN>")
         sys.exit(1)
 
-    asn = sys.argv[1]
+    asn = args[0]
 
-    ok4 = generate_filter(asn, 4)
-    ok6 = generate_filter(asn, 6)
+    ok4 = generate_filter(asn, 4, orlonger)
+    ok6 = generate_filter(asn, 6, orlonger)
     sys.exit(0 if (ok4 and ok6) else 1)
