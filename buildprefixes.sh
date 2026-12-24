@@ -40,11 +40,16 @@ if [ ! -f $path/config/sessions.conf ]; then
 fi
 
 # Read the input file line by line
-while IFS=',' read -r param1 param2; do
+# Fields: ASN,router[,ipv4|ipv6][,customer] - "customer" builds an orlonger filter
+while IFS=',' read -r param1 param2 param3 param4; do
     if [ -n "$param1" ]; then
         # Run filtergen with ASN $param1 as arguments
         echo "Generating filters for as$param1..."
-        python3 $path/bin/junos-filtergen.py "$param1" || failed=1
+        if [ "$param4" = "customer" ]; then
+            python3 $path/bin/junos-filtergen.py --orlonger "$param1" || failed=1
+        else
+            python3 $path/bin/junos-filtergen.py "$param1" || failed=1
+        fi
     fi
 done < $path/config/sessions.conf
 
