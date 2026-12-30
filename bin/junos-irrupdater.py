@@ -208,6 +208,10 @@ def main():
     with open(f"{path}/config/routers.conf", "r") as config_file:
         router_info = json.load(config_file)
         router_info["host"] = hostname
+        # PyEZ skips the SSH host key check unless asked. Without it anyone in the
+        # path can pose as the router and read the login, so check it against
+        # ~/.ssh/known_hosts unless routers.conf sets "hostkey_verify": false.
+        router_info.setdefault("hostkey_verify", True)
 
     with open(f"{path}/config/email.conf", "r") as email_config_file:
         email_config = json.load(email_config_file)
